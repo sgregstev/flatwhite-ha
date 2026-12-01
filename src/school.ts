@@ -99,7 +99,7 @@ export class FlatwhiteSchoolCard extends HTMLElement {
     (this.nodes.badge as HTMLButtonElement).type = 'button';
     this.nodes.badge.addEventListener('click', () => moreInfo(this, this.mode === 'today' ? this.config.today : this.config.tomorrow));
     head.append(titles, this.nodes.badge);
-    this.nodes.weather = el('div', 'weather');
+    this.nodes.weather = el('div', 'forecast');
     this.nodes.tips = el('div', 'tips');
     this.nodes.bed = el('div', 'bed');
     card.append(head, this.nodes.weather, this.nodes.tips, this.nodes.bed);

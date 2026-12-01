@@ -278,7 +278,7 @@ export class FlatwhiteVacuumCard extends HTMLElement {
       void this.call('number', 'set_value', { entity_id: `number.${this.object}_wetness_level`, value: Number(range.value) });
     });
     this.nodes.waterRange = range;
-    this.nodes.waterHint = el('span', 'water-hint', 'Choose Mop, Both or Then mop to set the water');
+    this.nodes.waterHint = el('span', 'water-hint', 'Mop water: choose Mop, Both or Then mop to set it');
     water.append(wtop, range, this.nodes.waterHint);
     this.nodes.water = water;
 
@@ -636,6 +636,9 @@ export class FlatwhiteVacuumCard extends HTMLElement {
       if (!this.waterDragging) n.waterValue.textContent = avail ? `${Math.round(Number(r.value))} of ${r.max}` : '';
       n.waterHint.hidden = avail;
       n.water.classList.toggle('off', !avail);
+      // Not mopping: no slider, just the one line that says where the water setting lives.
+      r.hidden = !avail;
+      (n.water.querySelector('.water-top') as HTMLElement).hidden = !avail;
     }
 
     const primary = n.primary as HTMLButtonElement;
