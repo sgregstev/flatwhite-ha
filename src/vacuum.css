@@ -137,3 +137,27 @@ h3 { margin: 0; font-size: 14px; font-weight: 650; }
 .bars i { flex: 1; height: 4px; border-radius: 999px; background: var(--track); transition: background-color .25s ease; }
 .bars i.on { background: var(--active); box-shadow: 0 0 6px -1px var(--glow); }
 .settings[hidden], .setting[hidden] { display: none; }
+
+/* Stevens: floors and mop water. Flex column so optional rows can hide without shifting the map's row. */
+.vacuum { display: flex; flex-direction: column; }
+.vacuum > .map { flex: 1 1 280px; }
+.floors { display: flex; gap: 6px; background: var(--well); border-radius: 14px; padding: 4px; }
+.floors[hidden] { display: none; }
+.floor {
+  -webkit-appearance: none; appearance: none; border: 0; background: none; color: var(--muted);
+  flex: 1; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 8px 10px; border-radius: 10px; font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; white-space: nowrap;
+}
+.floor span { overflow: hidden; text-overflow: ellipsis; }
+.floor.selected { background: var(--raised); color: var(--fg); box-shadow: inset 0 1px 0 var(--rim-soft), 0 4px 12px -6px var(--drop); }
+.floor .here-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: #30d158; box-shadow: 0 0 0 3px color-mix(in srgb, #30d158 25%, transparent); }
+.water { display: grid; gap: 8px; padding: 10px 12px 12px; border-radius: 16px; background: var(--well); }
+.water[hidden] { display: none; }
+.water-top { display: flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 600; color: var(--muted); }
+.water-top ha-icon { --mdc-icon-size: 14px; }
+.water-value { margin-left: auto; font-size: 14px; font-weight: 650; color: var(--fg); }
+.water input { width: 100%; --h: 22px; --fill: var(--water, #2f7fe0); }
+.water.off input { opacity: .4; cursor: default; }
+.water-hint { font-size: 12px; color: var(--muted); }
+.water-hint[hidden] { display: none; }
+.primary.armed { background: #ff9f0a; color: #1d1200; }

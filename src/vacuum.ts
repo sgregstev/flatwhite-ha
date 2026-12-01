@@ -1,4 +1,4 @@
-import { el, icon, connected, emitError, readable, type Hass, type Entity } from './types';
+import { el, icon, connected, emitError, readable, syncRange, type Hass, type Entity } from './types';
 import css from './vacuum.css' with { type: 'text' };
 import glass from './glass.css' with { type: 'text' };
 import { photo as photoUrl, bindPhoto } from './photos';
@@ -13,6 +13,8 @@ export interface VacuumConfig {
   type?: string;
   entity: string;
   name?: string;
+  /** Friendly names for the robot's saved maps, e.g. { "Map 1": "Main level", "Map 2": "Upstairs" }. */
+  floors?: Record<string, string>;
 }
 
 interface Room { id: number; name: string; icon?: string }
@@ -21,6 +23,7 @@ const SETTINGS: { key: string; label: string; glyph: string; names: Record<strin
   { key: 'suction_level', label: 'Suction', glyph: 'mdi:fan', names: { quiet: 'Quiet', standard: 'Standard', strong: 'Strong', turbo: 'Turbo' } },
   { key: 'mop_pad_humidity', label: 'Water', glyph: 'mdi:water-outline', names: { slightly_dry: 'Slightly dry', moist: 'Moist', wet: 'Wet' } },
   { key: 'cleaning_route', label: 'Route', glyph: 'mdi:vector-polyline', names: { quick: 'Quick', standard: 'Standard', intensive: 'Intensive', deep: 'Deep' } },
+  { key: 'mop_wash_level', label: 'Mop wash', glyph: 'mdi:water-sync', names: { deep: 'Deep', daily: 'Daily', water_saving: 'Water saving' } },
 ];
 const MODES: { value: string; label: string; glyph: string }[] = [
   { value: 'sweeping', label: 'Vacuum', glyph: 'mdi:broom' },
@@ -36,17 +39,26 @@ const STATUS: Record<string, string> = {
 
 /** The integration exposes rooms as a Python-repr string; turn it into data without eval. */
 export function parseRooms(value: unknown): Room[] {
+  const byMap = parseRoomsByMap(value);
+  return Object.values(byMap)[0] ?? [];
+}
+
+/** Rooms for every saved map (floor), keyed by the map's name. A plain list comes back under ''. */
+export function parseRoomsByMap(value: unknown): Record<string, Room[]> {
   let data: any = value;
   if (typeof value === 'string') {
     try {
       data = JSON.parse(value.replace(/'/g, '"').replace(/\bTrue\b/g, 'true').replace(/\bFalse\b/g, 'false').replace(/\bNone\b/g, 'null'));
-    } catch { return []; }
+    } catch { return {}; }
   }
-  if (!data || typeof data !== 'object') return [];
-  const list = Array.isArray(data) ? data : (Object.values(data)[0] as unknown[] | undefined) ?? [];
-  return (list as any[])
+  if (!data || typeof data !== 'object') return {};
+  const clean = (list: unknown): Room[] => (Array.isArray(list) ? list as any[] : [])
     .filter((r) => r && typeof r.id === 'number' && typeof r.name === 'string')
     .map((r) => ({ id: r.id, name: r.name, icon: r.icon }));
+  if (Array.isArray(data)) return { '': clean(data) };
+  const out: Record<string, Room[]> = {};
+  for (const [k, list] of Object.entries(data)) out[k] = clean(list);
+  return out;
 }
 
 export class FlatwhiteVacuumCard extends HTMLElement {
@@ -59,6 +71,11 @@ export class FlatwhiteVacuumCard extends HTMLElement {
   private selected = new Set<number>();
   private busy = false;
   private mapSrc = '';
+  /** The floor being looked at; '' follows the floor the robot is on. */
+  private viewMap = '';
+  private armedSwitch = 0;
+  private waterDragging = false;
+  private floorSig = '';
 
   static get observedAttributes() { return ['appearance']; }
   attributeChangedCallback() { this.applyAppearance(); }
@@ -81,6 +98,23 @@ export class FlatwhiteVacuumCard extends HTMLElement {
   private get object() { return this.config.entity.split('.')[1] ?? ''; }
   private e(domain: string, suffix = ''): Entity | undefined {
     return this.data?.states[suffix ? `${domain}.${this.object}_${suffix}` : this.config.entity];
+  }
+
+  private currentMap() { return this.e('select', 'selected_map')?.state ?? ''; }
+  private maps(): string[] {
+    const o = this.e('select', 'selected_map')?.attributes.options;
+    return Array.isArray(o) ? o.filter((x: string) => x && x !== 'unavailable') : [];
+  }
+  private viewed() { const cur = this.currentMap(); return this.viewMap && this.viewMap !== cur ? this.viewMap : cur; }
+  private offFloor() { const cur = this.currentMap(); return !!this.viewMap && !!cur && this.viewMap !== cur; }
+  private floorLabel(m: string) { return this.config.floors?.[m] ?? m; }
+  /** The live map for the floor the robot is on; a saved map's own camera for any other floor. */
+  private camFor(mapName: string): Entity | undefined {
+    const live = this.data?.states[`camera.${this.object}_map`];
+    if (!mapName || mapName === this.currentMap()) return live;
+    const prefix = `camera.${this.object}_map_`;
+    return Object.values(this.data?.states ?? {}).find((s) => s.entity_id.startsWith(prefix) && !s.entity_id.endsWith('_data')
+      && (s.attributes.map_name === mapName || s.attributes.friendly_name === mapName)) ?? live;
   }
 
   private applyAppearance() {
@@ -108,6 +142,11 @@ export class FlatwhiteVacuumCard extends HTMLElement {
     product.alt = '';
     bindPhoto(product, photoUrl('vacuum.webp'));
     head.append(titles, this.nodes.battery, product);
+
+    // Floors: one tab per saved map, shown when the robot has more than one.
+    this.nodes.floors = el('div', 'floors');
+    this.nodes.floors.setAttribute('role', 'tablist');
+    this.nodes.floors.setAttribute('aria-label', 'Floors');
 
     const map = el('div', 'map');
     const img = el('img');
@@ -165,6 +204,24 @@ export class FlatwhiteVacuumCard extends HTMLElement {
     }
     this.nodes.settings = settings;
 
+    // Water: the mop's wetness level. The robot only accepts it while the mode includes mopping.
+    const water = el('div', 'water');
+    const wtop = el('div', 'water-top');
+    this.nodes.waterValue = el('span', 'water-value');
+    wtop.append(icon('mdi:water-outline'), el('span', '', 'Mop water'), this.nodes.waterValue);
+    const range = el('input');
+    range.type = 'range'; range.min = '1'; range.max = '32'; range.step = '1';
+    range.setAttribute('aria-label', 'Mop water level');
+    range.addEventListener('input', () => { this.waterDragging = true; syncRange(range); this.nodes.waterValue.textContent = `${range.value} of ${range.max}`; });
+    range.addEventListener('change', () => {
+      this.waterDragging = false;
+      void this.call('number', 'set_value', { entity_id: `number.${this.object}_wetness_level`, value: Number(range.value) });
+    });
+    this.nodes.waterRange = range;
+    this.nodes.waterHint = el('span', 'water-hint', 'Choose Mop, Both or Then mop to set the water');
+    water.append(wtop, range, this.nodes.waterHint);
+    this.nodes.water = water;
+
     const actions = el('div', 'actions');
     this.nodes.primary = el('button', 'primary');
     (this.nodes.primary as HTMLButtonElement).type = 'button';
@@ -179,7 +236,7 @@ export class FlatwhiteVacuumCard extends HTMLElement {
     this.nodes.error.setAttribute('role', 'alert');
     this.nodes.error.hidden = true;
 
-    card.append(head, map, roomsHead, modes, settings, actions, this.nodes.error);
+    card.append(head, this.nodes.floors, map, roomsHead, modes, settings, water, actions, this.nodes.error);
     this.root.replaceChildren(style, card);
     this.applyAppearance();
   }
@@ -204,6 +261,18 @@ export class FlatwhiteVacuumCard extends HTMLElement {
 
   private primary() {
     const state = this.e('vacuum')?.state;
+    if (this.offFloor() && state !== 'cleaning' && state !== 'paused') {
+      // Telling the robot it's on another floor is a two-tap: it only makes sense once it has been carried there.
+      if (Date.now() - this.armedSwitch > 4000) {
+        this.armedSwitch = Date.now();
+        this.update();
+        setTimeout(() => this.update(), 4100);
+        return;
+      }
+      this.armedSwitch = 0;
+      const target = this.viewMap;
+      return this.call('select', 'select_option', { entity_id: `select.${this.object}_selected_map`, option: target }).then(() => { this.viewMap = ''; this.mapSrc = ''; this.update(); });
+    }
     if (state === 'cleaning') return this.call('vacuum', 'pause', { entity_id: this.config.entity });
     if (state === 'paused') return this.call('vacuum', 'start', { entity_id: this.config.entity });
     if (this.selected.size) {
@@ -238,7 +307,7 @@ export class FlatwhiteVacuumCard extends HTMLElement {
 
   /** Rooms from the map camera (bounds and centre in vacuum coordinates), joined with names from the vacuum. */
   private readMapRooms(rooms: Room[]) {
-    const cam = this.data?.states[`camera.${this.object}_map`];
+    const cam = this.camFor(this.viewed());
     const raw = cam?.attributes.rooms as Record<string, { room_id: number; name?: string; icon?: string; x: number; y: number; x0: number; y0: number; x1: number; y1: number }> | undefined;
     this.calib = calibration(cam?.attributes.calibration_points);
     const names = new Map(rooms.map((r) => [r.id, r]));
@@ -324,6 +393,29 @@ export class FlatwhiteVacuumCard extends HTMLElement {
     this.layoutMap();
   }
 
+  private renderFloors() {
+    const host = this.nodes.floors;
+    const maps = this.maps();
+    host.hidden = maps.length < 2;
+    if (maps.length < 2) return;
+    const cur = this.currentMap();
+    const view = this.viewed();
+    const sig = maps.join('|') + '#' + cur + '#' + view + '#' + JSON.stringify(this.config.floors || {});
+    if (sig === this.floorSig) return;
+    this.floorSig = sig;
+    host.replaceChildren(...maps.map((m) => {
+      const b = el('button', 'floor');
+      b.type = 'button';
+      b.setAttribute('role', 'tab');
+      b.setAttribute('aria-selected', String(m === view));
+      b.classList.toggle('selected', m === view);
+      if (m === cur) { const dot = el('span', 'here-dot'); dot.title = 'Dusty is here'; b.append(dot); }
+      b.append(el('span', '', this.floorLabel(m)));
+      b.addEventListener('click', () => { this.viewMap = m === this.currentMap() ? '' : m; this.armedSwitch = 0; this.selected.clear(); this.update(); });
+      return b;
+    }));
+  }
+
   private update() {
     if (!this.nodes.card || !this.data) return;
     const n = this.nodes;
@@ -342,7 +434,8 @@ export class FlatwhiteVacuumCard extends HTMLElement {
     n.battery.hidden = !Number.isFinite(battery);
 
     // Map: the camera's signed URL changes with every new frame; only reload when it does.
-    const cam = this.data.states[`camera.${this.object}_map`];
+    this.renderFloors();
+    const cam = this.camFor(this.viewed());
     const pic: string = cam?.attributes.entity_picture ?? '';
     const src = !pic ? '' : pic.startsWith('data:') ? pic : `${pic}${pic.includes('?') ? '&' : '?'}t=${encodeURIComponent(cam!.state)}`;
     if (src !== this.mapSrc) { this.mapSrc = src; (n.map as HTMLImageElement).src = src || ''; }
@@ -355,10 +448,16 @@ export class FlatwhiteVacuumCard extends HTMLElement {
     n.progress.textContent = bits.join(' · ');
     n.progress.hidden = !bits.length;
 
-    const rooms = parseRooms(vac?.attributes.rooms);
-    this.renderRooms(rooms, current, running || this.busy);
+    const byMap = parseRoomsByMap(vac?.attributes.rooms);
+    const view = this.viewed();
+    const rooms = byMap[view] ?? byMap[''] ?? Object.values(byMap)[0] ?? [];
+    const off = this.offFloor();
+    if (off) this.selected.clear();
+    this.renderRooms(rooms, off ? '' : current, running || this.busy || off);
     const picked = rooms.filter((r) => this.selected.has(r.id)).map((r) => r.name);
-    n.roomsHint.textContent = picked.length ? picked.join(', ') : this.mapRooms.length ? 'Tap rooms on the map to clean just those' : '';
+    n.roomsHint.textContent = off
+      ? `${rooms.map((r) => r.name).join(' · ') || this.floorLabel(view)}. Dusty is on ${this.floorLabel(this.currentMap())}.`
+      : picked.length ? picked.join(', ') : this.mapRooms.length ? 'Tap rooms on the map to clean just those' : '';
     n.clear.hidden = !picked.length;
 
     const mode = this.e('select', 'cleaning_mode')?.state ?? '';
@@ -377,8 +476,9 @@ export class FlatwhiteVacuumCard extends HTMLElement {
       const ent = this.e('select', st.key);
       const opts: string[] = (ent?.attributes.options ?? []).filter((o: string) => o !== 'unavailable');
       const i = opts.indexOf(ent?.state ?? '');
-      const relevant = st.key === 'suction_level' ? sweeps : st.key === 'mop_pad_humidity' ? mops : true;
-      b.hidden = !ent || !opts.length || !relevant;
+      const relevant = st.key === 'suction_level' ? sweeps : st.key === 'mop_pad_humidity' || st.key === 'mop_wash_level' ? mops : true;
+      const fineWater = st.key === 'mop_pad_humidity' && !!this.e('number', 'wetness_level');
+      b.hidden = !ent || !opts.length || !relevant || fineWater;
       const value = i >= 0 ? (st.names[opts[i]] ?? opts[i].replace(/_/g, ' ')) : '–';
       (b.querySelector('.setting-value') as HTMLElement).textContent = value;
       const bars = b.querySelector('.bars') as HTMLElement;
@@ -390,11 +490,30 @@ export class FlatwhiteVacuumCard extends HTMLElement {
     }
     n.settings.hidden = [...this.settingButtons.values()].every((b) => b.hidden);
 
+    const wet = this.e('number', 'wetness_level');
+    n.water.hidden = !wet;
+    if (wet) {
+      const avail = wet.state !== 'unavailable' && wet.state !== 'unknown';
+      const r = n.waterRange as HTMLInputElement;
+      r.min = String(wet.attributes.min ?? 1);
+      r.max = String(wet.attributes.max ?? 32);
+      if (!this.waterDragging && avail) r.value = wet.state;
+      r.disabled = !avail || this.busy || running || !connected(this.data);
+      syncRange(r);
+      if (!this.waterDragging) n.waterValue.textContent = avail ? `${Math.round(Number(r.value))} of ${r.max}` : '';
+      n.waterHint.hidden = avail;
+      n.water.classList.toggle('off', !avail);
+    }
+
     const primary = n.primary as HTMLButtonElement;
-    const label = state === 'cleaning' ? 'Pause' : paused ? 'Resume' : this.selected.size
-      ? `Clean ${this.selected.size} room${this.selected.size > 1 ? 's' : ''}` : 'Clean all';
-    const glyph = state === 'cleaning' ? 'mdi:pause' : 'mdi:play';
+    const switching = this.offFloor() && !running && !paused;
+    const armed = switching && Date.now() - this.armedSwitch <= 4000;
+    const label = state === 'cleaning' ? 'Pause' : paused ? 'Resume' : switching
+      ? (armed ? `Tap again: Dusty is on ${this.floorLabel(this.viewMap)}` : `Switch to ${this.floorLabel(this.viewMap)}`)
+      : this.selected.size ? `Clean ${this.selected.size} room${this.selected.size > 1 ? 's' : ''}` : 'Clean all';
+    const glyph = state === 'cleaning' ? 'mdi:pause' : switching ? 'mdi:swap-vertical' : 'mdi:play';
     primary.replaceChildren(icon(glyph), el('span', '', label));
+    primary.classList.toggle('armed', armed);
     primary.disabled = this.busy || !connected(this.data) || state === 'unavailable' || state === 'returning';
     (n.dock as HTMLButtonElement).disabled = this.busy || !connected(this.data) || state === 'docked' || state === 'returning';
 
