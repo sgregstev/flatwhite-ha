@@ -34,6 +34,8 @@
 
 <sub>Screenshots use demo data. Product photos aren't included in this repo; add your own (see [Your own photos](#your-own-photos)).</sub>
 
+> **Stevens fork.** Changes from upstream: the coffee card is optional; a new **Energy** card (`energy:`) shows the home battery, solar, house and grid with the price band and today's grid cost; `tvs:` gives each room page its own TV card (the overview shows the first). Installable as a HACS custom repository (Dashboard). Original project: [flatwhiteflow/flatwhite-ha](https://github.com/flatwhiteflow/flatwhite-ha), MIT.
+
 ## What's in it
 
 **Around the house**

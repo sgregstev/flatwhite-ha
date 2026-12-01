@@ -122,6 +122,9 @@ flatwhite-coffee-card, .media-card { min-height: 380px; }
 .bento > .media-card { order: 3; } .bento > flatwhite-coffee-card { order: 4; } .bento > flatwhite-tv-card { order: 5; }
 .bento > .lights-section { order: 6; }
 .bento > flatwhite-dishwasher-card { order: 7; } .bento > flatwhite-tesla-card { order: 8; } .bento > flatwhite-vacuum-card { order: 9; }
+/* Stevens: energy takes the coffee slot; with no speakers or coffee, the vacuum joins energy and the TV in the second row. */
+.bento > flatwhite-energy-card { order: 4; }
+.bento:not(.room-page):not(:has(> flatwhite-coffee-card)) > flatwhite-vacuum-card { order: 5; }
 .bento > .glances { order: 10; }
 /* The printer is a fourth appliance. With four, the appliance row is four across on a wide screen and
  * two-by-two otherwise (dishwasher + car, vacuum + printer), so no card is ever left alone on a row. */

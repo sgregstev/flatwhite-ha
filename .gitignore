@@ -1,5 +1,7 @@
 node_modules/
-dist/
-photos/
+dist/*
+!dist/flatwhite-home.js
+!dist/photos/
+/photos/
 .DS_Store
 *.local
