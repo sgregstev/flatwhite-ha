@@ -20,6 +20,8 @@ export interface EnergyConfig {
   battery_soc?: string;
   battery_power?: string;
   battery_invert?: boolean;
+  /** The house sensor counts battery charging as load (AC-coupled battery behind the solar meter): subtract it. */
+  home_includes_battery?: boolean;
   battery_capacity?: number;
   battery_reserve?: number;
   status?: string;
@@ -183,9 +185,10 @@ export class FlatwhiteEnergyCard extends HTMLElement {
     n.name.textContent = c.name || 'Energy';
 
     const solar = this.kw(c.solar);
-    const home = this.kw(c.home);
     const grid = this.kw(c.grid, !!c.grid_invert);
     const batt = this.kw(c.battery_power, !!c.battery_invert);
+    const rawHome = this.kw(c.home);
+    const home = rawHome !== undefined && c.home_includes_battery && batt !== undefined ? Math.max(0, rawHome + batt) : rawHome;
     const soc = this.num(c.battery_soc);
     const cap = c.battery_capacity;
     const reserve = c.battery_reserve ?? 0;
@@ -214,7 +217,7 @@ export class FlatwhiteEnergyCard extends HTMLElement {
       let line = 'Idle';
       if (charging && batt !== undefined) {
         const toFull = cap && soc !== undefined ? (cap * (100 - soc) / 100) / Math.abs(batt) : undefined;
-        line = `Charging ${this.fmtKw(batt)}` + (toFull !== undefined && toFull < 24 && soc! < 99 ? ` · full about ${this.clock(toFull)}` : '');
+        line = `Charging ${this.fmtKw(batt)}` + (toFull !== undefined && toFull <= 8 && soc! < 99 ? ` · full about ${this.clock(toFull)}` : '');
       } else if (discharging && batt !== undefined) {
         const left = usable !== undefined ? usable / batt : undefined;
         line = `Powering the house ${this.fmtKw(batt)}` + (left !== undefined && left < 48 ? ` · lasts ~${left < 1 ? `${Math.max(1, Math.round(left * 60))} min` : `${Math.round(left)} h`}` : '');
