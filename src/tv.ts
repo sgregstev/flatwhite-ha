@@ -18,6 +18,8 @@ export interface TvConfig {
   daily?: string;
   /** Screen area inside your tv.webp photo, in % of the photo. */
   screen?: { left: number; top: number; width: number; height: number };
+  /** Photo file for this TV (default tv.webp), so each TV can show its own set. */
+  photo?: string;
 }
 
 const FAVOURITES: [string, string][] = [['Netflix', 'Netflix'], ['YouTube AdFree', 'YouTube'], ['YouTube', 'YouTube'], ['Prime Video', 'Prime'], ['Disney+', 'Disney+'], ['Apple TV', 'Apple TV'], ['NOW', 'NOW'], ['Live TV', 'Live TV']];
@@ -90,7 +92,7 @@ export class FlatwhiteTvCard extends HTMLElement {
     photo.alt = '';
     photo.hidden = true;
     const screen = el('div', 'screen');
-    const url = photoUrl('tv.webp');
+    const url = photoUrl(this.config.photo || 'tv.webp');
     void hasPhoto(url).then((ok) => {
       if (!ok) return;
       const box = this.config.screen ?? DEFAULT_SCREEN;
@@ -108,7 +110,13 @@ export class FlatwhiteTvCard extends HTMLElement {
     art.addEventListener('error', () => { art.hidden = true; });
     art.addEventListener('load', () => { art.hidden = false; });
     this.nodes.art = art;
-    screen.append(art);
+    // Without a daily picture, the screen shows what is on: the app or show's artwork.
+    const now = el('img', 'now-art');
+    now.alt = '';
+    now.hidden = true;
+    now.addEventListener('error', () => { now.hidden = true; });
+    this.nodes.nowArt = now;
+    screen.append(art, now);
     frame.append(photo, screen);
     set.append(frame);
     this.nodes.caption = el('a', 'caption');
@@ -212,6 +220,12 @@ export class FlatwhiteTvCard extends HTMLElement {
     const what = a.media_title || a.app_name || a.source;
     n.status.textContent = on ? ['On', what].filter(Boolean).join(' · ') : state === 'unavailable' ? 'Unavailable' : 'Off';
     n.card.classList.toggle('on', on);
+    {
+      const img = n.nowArt as HTMLImageElement;
+      const pic: string = !this.site && on ? (a.entity_picture || '') : '';
+      if (pic && img.getAttribute('src') !== pic) img.src = pic;
+      img.hidden = !pic;
+    }
     n.power.classList.toggle('active', on);
     n.power.setAttribute('aria-label', on ? 'Turn the TV off' : 'Turn the TV on');
     n.power.setAttribute('aria-pressed', String(on));

@@ -161,3 +161,39 @@ h3 { margin: 0; font-size: 14px; font-weight: 650; }
 .water-hint { font-size: 12px; color: var(--muted); }
 .water-hint[hidden] { display: none; }
 .primary.armed { background: #ff9f0a; color: #1d1200; }
+
+/* Needs attention: water, tanks, consumables. */
+.care { display: flex; flex-wrap: wrap; gap: 6px; }
+.care[hidden] { display: none; }
+.care-chip {
+  -webkit-appearance: none; appearance: none; border: 0; cursor: pointer; font: inherit;
+  display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px 5px 8px; border-radius: 999px;
+  font-size: 12px; font-weight: 650; color: var(--fg); background: var(--well);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 38%, transparent);
+}
+.care-chip ha-icon { --mdc-icon-size: 15px; color: var(--tone); }
+.care-chip.tone-red { --tone: #ff453a; }
+.care-chip.tone-amber { --tone: #ff9f0a; }
+
+/* Routines: big, two-tap buttons for the cleans the house actually runs. */
+.routines { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.routines[hidden] { display: none; }
+.routine {
+  -webkit-appearance: none; appearance: none; border: 0; cursor: pointer; font: inherit; text-align: left;
+  display: flex; align-items: center; gap: 9px; padding: 10px 12px; border-radius: 18px; min-height: 58px;
+  color: var(--fg); background: var(--well);
+  box-shadow: inset 0 1px 0 var(--rim-low);
+  transition: background .2s ease, transform .2s cubic-bezier(.2,1.4,.4,1);
+}
+.routine:active:not(:disabled) { transform: scale(.97); }
+@media (hover: hover) { .routine:hover:not(:disabled) { background: var(--well-hover); } }
+.routine:disabled { cursor: default; opacity: .55; }
+.routine.live { opacity: 1; background: color-mix(in srgb, #30d158 16%, var(--well)); }
+.routine.armed { background: var(--primary); color: var(--primary-fg); }
+.routine.armed .routine-detail { color: inherit; opacity: .8; }
+.routine-icon { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--raised); }
+.routine.armed .routine-icon { background: color-mix(in srgb, var(--primary-fg) 18%, transparent); }
+.routine-icon ha-icon { --mdc-icon-size: 19px; }
+.routine-text { display: grid; gap: 1px; min-width: 0; }
+.routine-name { font-size: 13.5px; font-weight: 650; line-height: 1.2; }
+.routine-detail { font-size: 11.5px; color: var(--muted); line-height: 1.25; }

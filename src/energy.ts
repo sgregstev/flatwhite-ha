@@ -1,4 +1,5 @@
 import { el, icon, moreInfo, type Hass, type Entity } from './types';
+import { photo as photoUrl, bindPhoto } from './photos';
 import css from './energy.css' with { type: 'text' };
 import glass from './glass.css' with { type: 'text' };
 
@@ -28,7 +29,17 @@ export interface EnergyConfig {
   price?: string;
   cost_today?: string;
   forecast?: string;
+  /** Tariff windows in local hours, [start, end). Defaults: free 11–14, cheap 0–6, peak 15–21. */
+  tariff?: { free?: [number, number]; cheap?: [number, number]; peak?: [number, number] };
+  /** Name for the car nudge ("the car"); omit to hide it. */
+  car?: string;
+  /** Typical house draw through the evening peak, kW. Used for the battery outlook. Default 1.5. */
+  evening_load?: number;
+  /** Show the battery photo (battery.webp) in the header. Default true. */
+  photo?: boolean;
 }
+
+interface PlanRow { glyph: string; title: string; detail: string; tone: string }
 
 const BANDS: Record<string, { label: string; tone: string }> = {
   free: { label: 'Free power', tone: 'free' },
@@ -105,7 +116,15 @@ export class FlatwhiteEnergyCard extends HTMLElement {
     this.nodes.band = el('button', 'chip band');
     (this.nodes.band as HTMLButtonElement).type = 'button';
     this.nodes.band.addEventListener('click', () => moreInfo(this, this.config.price || this.config.status || ''));
-    head.append(titles, this.nodes.band);
+    const side = el('div', 'head-side');
+    side.append(this.nodes.band);
+    if (this.config.photo !== false && this.config.battery_soc) {
+      const product = el('img', 'product');
+      product.alt = '';
+      bindPhoto(product, photoUrl('battery.webp'));
+      side.append(product);
+    }
+    head.append(titles, side);
 
     const battery = el('section', 'battery');
     const gauge = el('button', 'gauge');
@@ -163,7 +182,9 @@ export class FlatwhiteEnergyCard extends HTMLElement {
     this.nodes.forecast.addEventListener('click', () => moreInfo(this, this.config.forecast || ''));
     facts.append(this.nodes.cost, this.nodes.forecast);
 
-    card.append(head, battery, tiles, el('hr', 'divider'), facts);
+    this.nodes.plan = el('div', 'plan');
+    this.nodes.plan.setAttribute('aria-label', 'When to use power');
+    card.append(head, battery, tiles, this.nodes.plan, el('hr', 'divider'), facts);
     this.root.replaceChildren(style, card);
     this.applyAppearance();
   }
@@ -178,6 +199,79 @@ export class FlatwhiteEnergyCard extends HTMLElement {
     return new Intl.DateTimeFormat(this.data?.locale?.language || undefined, { hour: 'numeric', minute: '2-digit' }).format(at);
   }
 
+  private hourLabel(h: number) {
+    const x = ((h % 24) + 24) % 24;
+    if (x === 0) return 'midnight';
+    if (x === 12) return 'midday';
+    const whole = Math.floor(x), mins = Math.round((x - whole) * 60);
+    return `${whole % 12 || 12}${mins ? `:${String(mins).padStart(2, '0')}` : ''} ${whole < 12 ? 'am' : 'pm'}`;
+  }
+  /** "in 1 h 20 min" until the next time the clock reads `h` (today or tomorrow). */
+  private until(h: number, now: number) {
+    let d = h - now;
+    if (d <= 0) d += 24;
+    const mins = Math.round(d * 60);
+    return mins < 60 ? `in ${mins} min` : `in ${Math.floor(mins / 60)} h${mins % 60 ? ` ${mins % 60} min` : ''}`;
+  }
+  /** When to run big loads, when to plug the car in, and whether the battery will carry the evening peak. */
+  private plan(band: string | undefined, grid: number | undefined, home: number | undefined, soc: number | undefined): PlanRow[] {
+    const c = this.config;
+    const t = { free: [11, 14], cheap: [0, 6], peak: [15, 21], ...(c.tariff || {}) } as Record<'free' | 'cheap' | 'peak', [number, number]>;
+    const d = new Date();
+    const now = d.getHours() + d.getMinutes() / 60;
+    const inside = (w: [number, number]) => now >= w[0] && now < w[1];
+    const rows: PlanRow[] = [];
+    const spare = grid !== undefined && grid < -1 ? -grid : 0;
+    const freeNow = band === 'free' || inside(t.free);
+    const peakNow = band === 'expensive' || band === 'peak' || inside(t.peak);
+    // Big loads
+    if (freeNow) {
+      rows.push({ glyph: 'mdi:washing-machine', tone: 'free', title: 'Run big loads now',
+        detail: inside(t.free) ? `Free until ${this.hourLabel(t.free[1])} · ${this.until(t.free[1], now).replace('in ', '')} left` : `${spare.toFixed(1)} kW of solar to spare` });
+    } else if (peakNow) {
+      rows.push({ glyph: 'mdi:timer-sand', tone: 'peak', title: 'Hold big loads',
+        detail: `Peak until ${this.hourLabel(t.peak[1])} · delay-start to ${this.hourLabel(t.cheap[0])} for the cheap rate` });
+    } else if (inside(t.cheap)) {
+      rows.push({ glyph: 'mdi:weather-night', tone: 'cheap', title: 'Cheap rate now',
+        detail: `Until ${this.hourLabel(t.cheap[1])} · free from ${this.hourLabel(t.free[0])}` });
+    } else if (now < t.free[0]) {
+      rows.push({ glyph: 'mdi:clock-outline', tone: 'standard', title: `Free power from ${this.hourLabel(t.free[0])}`,
+        detail: `${this.until(t.free[0], now)} · until ${this.hourLabel(t.free[1])}` });
+    } else if (now < t.peak[0]) {
+      rows.push({ glyph: 'mdi:clock-alert-outline', tone: 'standard', title: `Peak starts ${this.hourLabel(t.peak[0])}`,
+        detail: `${this.until(t.peak[0], now)} · start anything big before then` });
+    } else {
+      rows.push({ glyph: 'mdi:weather-night', tone: 'standard', title: `Cheap rate from ${this.hourLabel(t.cheap[0])}`,
+        detail: `${this.until(t.cheap[0], now)} · delay-start the dishwasher and washing` });
+    }
+    // Car
+    if (c.car && (freeNow || spare >= 2)) {
+      rows.push({ glyph: 'mdi:car-electric-outline', tone: 'free', title: `Plug ${c.car} in`,
+        detail: inside(t.free) ? `Free power until ${this.hourLabel(t.free[1])}` : `${spare.toFixed(1)} kW of solar to spare` });
+    }
+    // Battery outlook for the evening peak
+    const cap = c.battery_capacity;
+    if (cap && soc !== undefined) {
+      const usable = Math.max(0, cap * (soc - (c.battery_reserve ?? 0)) / 100);
+      const load = c.evening_load ?? 1.5;
+      const span = t.peak[1] - t.peak[0];
+      if (now < t.peak[0] && now >= t.cheap[1]) {
+        const need = load * span;
+        rows.push(usable >= need
+          ? { glyph: 'mdi:home-battery-outline', tone: 'free', title: 'Battery ready for the peak', detail: `${usable.toFixed(0)} kWh covers ${this.hourLabel(t.peak[0])}–${this.hourLabel(t.peak[1])} at ~${load} kW` }
+          : { glyph: 'mdi:home-battery-outline', tone: 'standard', title: 'Battery for the peak', detail: `${usable.toFixed(0)} of ~${need.toFixed(0)} kWh for ${this.hourLabel(t.peak[0])}–${this.hourLabel(t.peak[1])}` });
+      } else if (inside(t.peak)) {
+        const left = t.peak[1] - now;
+        const draw = Math.max(0.3, home ?? load);
+        const runtime = usable / draw;
+        rows.push(runtime >= left
+          ? { glyph: 'mdi:home-battery-outline', tone: 'free', title: 'Battery covers the peak', detail: `${usable.toFixed(1)} kWh left · peak ends ${this.hourLabel(t.peak[1])}` }
+          : { glyph: 'mdi:battery-alert-variant-outline', tone: 'peak', title: `Battery runs out ~${this.clock(runtime)}`, detail: `Before the peak ends at ${this.hourLabel(t.peak[1])} · go easy on big loads` });
+      }
+    }
+    return rows;
+  }
+  private planSig = '';
   private update() {
     if (!this.nodes.card || !this.data) return;
     const n = this.nodes;
@@ -260,6 +354,22 @@ export class FlatwhiteEnergyCard extends HTMLElement {
     n.band.textContent = [b?.label, price !== undefined ? `${(price * 100).toFixed(price * 100 < 10 ? 1 : 0)}c/kWh` : ''].filter(Boolean).join(' · ');
     for (const t of ['free', 'cheap', 'standard', 'peak']) n.band.classList.toggle(t, b?.tone === t);
 
+    // Plan
+    const rows = this.plan(band, grid, home, soc);
+    const sig = JSON.stringify(rows);
+    if (sig !== this.planSig) {
+      this.planSig = sig;
+      n.plan.replaceChildren(...rows.map((r) => {
+        const row = el('div', `plan-row tone-${r.tone}`);
+        const ico = el('span', 'plan-icon');
+        ico.append(icon(r.glyph));
+        const text = el('span', 'plan-text');
+        text.append(el('span', 'plan-title', r.title), el('span', 'plan-detail', r.detail));
+        row.append(ico, text);
+        return row;
+      }));
+    }
+    n.plan.hidden = !rows.length;
     // Facts
     const cost = this.num(c.cost_today);
     n.cost.hidden = cost === undefined;

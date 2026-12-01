@@ -13,7 +13,7 @@ ha-icon { --mdc-icon-size: 20px; }
   height: 100%;
   min-height: 356px;
   display: grid;
-  grid-template-rows: auto 1fr auto auto auto;
+  grid-template-rows: auto 1fr auto auto auto auto;
   gap: 16px;
   padding: 22px;
   color: var(--fg);
@@ -111,3 +111,21 @@ h2 { margin: 0; font-size: 22px; font-weight: 650; letter-spacing: -.02em; }
   .battery { gap: 16px; }
   .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.head-side { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.head-side .product { width: 54px; height: 64px; object-fit: contain; filter: drop-shadow(0 10px 14px var(--drop)); margin-top: -2px; }
+.head-side .product[hidden] { display: none; }
+
+/* When: what to do with power right now. */
+.plan { display: grid; gap: 6px; }
+.plan[hidden] { display: none; }
+.plan-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 16px; background: var(--well); }
+.plan-icon { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; color: #fff; background: var(--tone); }
+.plan-icon ha-icon { --mdc-icon-size: 17px; }
+.plan-text { display: grid; gap: 1px; min-width: 0; }
+.plan-title { font-size: 13.5px; font-weight: 650; line-height: 1.2; }
+.plan-detail { font-size: 12px; color: var(--muted); line-height: 1.25; }
+.plan-row.tone-free { --tone: #248a3d; }
+.plan-row.tone-cheap { --tone: #3a6fd8; }
+.plan-row.tone-standard { --tone: #8a8f99; }
+.plan-row.tone-peak { --tone: #c4321f; }
