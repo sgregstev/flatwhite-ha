@@ -257,9 +257,15 @@ export class FlatwhiteEnergyCard extends HTMLElement {
       const span = t.peak[1] - t.peak[0];
       if (now < t.peak[0] && now >= t.cheap[1]) {
         const need = load * span;
-        rows.push(usable >= need
-          ? { glyph: 'mdi:home-battery-outline', tone: 'free', title: 'Battery ready for the peak', detail: `${usable.toFixed(0)} kWh covers ${this.hourLabel(t.peak[0])}–${this.hourLabel(t.peak[1])} at ~${load} kW` }
-          : { glyph: 'mdi:home-battery-outline', tone: 'standard', title: 'Battery for the peak', detail: `${usable.toFixed(0)} of ~${need.toFixed(0)} kWh for ${this.hourLabel(t.peak[0])}–${this.hourLabel(t.peak[1])}` });
+        const room = cap * (100 - (c.battery_reserve ?? 0)) / 100;
+        const batt = this.kw(c.battery_power, !!c.battery_invert);
+        const charging = batt !== undefined && batt < -0.05 ? -batt : 0;
+        // If it keeps charging at this rate, roughly what it holds when the peak starts.
+        const projected = Math.min(room, usable + charging * (t.peak[0] - now));
+        const span2 = `${this.hourLabel(t.peak[0])}–${this.hourLabel(t.peak[1])}`;
+        if (usable >= need) rows.push({ glyph: 'mdi:home-battery-outline', tone: 'free', title: 'Battery ready for the peak', detail: `${usable.toFixed(0)} kWh covers ${span2} at ~${load} kW` });
+        else if (charging && projected >= need) rows.push({ glyph: 'mdi:battery-charging-outline', tone: 'free', title: 'Battery on track for the peak', detail: `Charging · about ${projected.toFixed(0)} kWh by ${this.hourLabel(t.peak[0])}, ~${need.toFixed(0)} needed` });
+        else rows.push({ glyph: 'mdi:home-battery-outline', tone: 'standard', title: 'Battery short for the peak', detail: `About ${projected.toFixed(0)} of ~${need.toFixed(0)} kWh by ${this.hourLabel(t.peak[0])} · go easy ${span2}` });
       } else if (inside(t.peak)) {
         const left = t.peak[1] - now;
         const draw = Math.max(0.3, home ?? load);

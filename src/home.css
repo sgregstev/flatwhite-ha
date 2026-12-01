@@ -475,3 +475,9 @@ main > :has(+ .dock) { margin-bottom: 30px; }
 .night-date { font-size: clamp(20px, 3vw, 32px); font-weight: 500; opacity: .7; }
 .night-note { font-size: clamp(16px, 2.2vw, 24px); opacity: .55; }
 .night-note:empty { display: none; }
+@container (max-width: 680px) {
+  .attention { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: -14px; padding: 2px 14px 6px 4px; }
+  .attention::-webkit-scrollbar { display: none; }
+  .attention-label { display: none; }
+  .attention-chip { flex: none; }
+}
