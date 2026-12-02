@@ -214,3 +214,17 @@ h3 { margin: 0; font-size: 14px; font-weight: 650; }
   padding: 5px 11px; border-radius: 999px; font-size: 12.5px; font-weight: 650; color: var(--fg); background: var(--well);
 }
 .passes[hidden] { display: none; }
+
+/* Map zoom: glide between the whole floor and the robot's room. */
+.map img { transition: width .45s cubic-bezier(.3,.7,.2,1), height .45s cubic-bezier(.3,.7,.2,1), left .45s cubic-bezier(.3,.7,.2,1), top .45s cubic-bezier(.3,.7,.2,1); }
+.map .pin { transition: left .45s cubic-bezier(.3,.7,.2,1), top .45s cubic-bezier(.3,.7,.2,1); }
+@media (prefers-reduced-motion: reduce) { .map img, .map .pin { transition: none; } }
+.zoom {
+  -webkit-appearance: none; appearance: none; border: 0; cursor: pointer; font: inherit;
+  position: absolute; top: 10px; right: 10px; z-index: 2; width: 40px; height: 40px; border-radius: 50%;
+  display: grid; place-items: center; color: var(--fg); background: var(--raised);
+  box-shadow: 0 2px 8px rgba(0,0,0,.16), inset 0 0 0 1px var(--rim-low);
+}
+.zoom[hidden] { display: none; }
+.zoom ha-icon { --mdc-icon-size: 22px; }
+.map.zoomed .pin:not(.here):not(.selected) { opacity: .35; }

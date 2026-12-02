@@ -118,6 +118,10 @@ export class FlatwhiteVacuumCard extends HTMLElement {
   /** The same rooms as big named buttons under the map: easier to hit on a phone than the pins. */
   private roomButtons = new Map<number, HTMLButtonElement>();
   private passes = 1;
+  /** Map zoom: auto follows the robot's room while it cleans; in/out are the magnifier's choice. */
+  private zoomPref: 'auto' | 'in' | 'out' = 'auto';
+  private zoomRoom?: MapRoom;
+  private wasRunning = false;
   private modeButtons = new Map<string, HTMLButtonElement>();
   private selected = new Set<number>();
   private busy = false;
@@ -223,7 +227,16 @@ export class FlatwhiteVacuumCard extends HTMLElement {
     this.nodes.rooms = el('div', 'pins');
     this.nodes.rooms.setAttribute('role', 'group');
     this.nodes.rooms.setAttribute('aria-label', 'Rooms to clean');
-    map.append(img, this.nodes.rooms, this.nodes.mapEmpty, this.nodes.progress);
+    // Magnifier: zoom to the room the robot is in, or back out to the whole floor.
+    this.nodes.zoom = el('button', 'zoom');
+    (this.nodes.zoom as HTMLButtonElement).type = 'button';
+    this.nodes.zoom.hidden = true;
+    this.nodes.zoom.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.zoomPref = this.zoomRoom ? 'out' : 'in';
+      this.update();
+    });
+    map.append(img, this.nodes.rooms, this.nodes.mapEmpty, this.nodes.progress, this.nodes.zoom);
     this.nodes.mapBox = map;
     img.addEventListener('load', () => this.layoutMap());
     map.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('.pin')) return; this.pickAt(e); });
@@ -396,14 +409,26 @@ export class FlatwhiteVacuumCard extends HTMLElement {
     if (!box || !img.naturalWidth) return;
     const cw = box.clientWidth, ch = box.clientHeight;
     let bx = 0, by = 0, bw = img.naturalWidth, bh = img.naturalHeight;
-    if (this.calib && this.mapRooms.length) {
-      const pts = this.mapRooms.flatMap((r) => [this.calib!.toImage(r.x0, r.y0), this.calib!.toImage(r.x1, r.y1)]);
+    const fit = (rooms: MapRoom[], pad: number) => {
+      const pts = rooms.flatMap((r) => [this.calib!.toImage(r.x0, r.y0), this.calib!.toImage(r.x1, r.y1)]);
       const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
-      const pad = 18;
-      bx = Math.max(0, Math.min(...xs) - pad); by = Math.max(0, Math.min(...ys) - pad);
-      bw = Math.min(img.naturalWidth, Math.max(...xs) + pad) - bx; bh = Math.min(img.naturalHeight, Math.max(...ys) + pad) - by;
+      const x0 = Math.max(0, Math.min(...xs) - pad), y0 = Math.max(0, Math.min(...ys) - pad);
+      return { x: x0, y: y0, w: Math.min(img.naturalWidth, Math.max(...xs) + pad) - x0, h: Math.min(img.naturalHeight, Math.max(...ys) + pad) - y0 };
+    };
+    let kMax = Infinity;
+    if (this.calib && this.mapRooms.length) {
+      const all = fit(this.mapRooms, 18);
+      ({ x: bx, y: by, w: bw, h: bh } = all);
+      if (this.zoomRoom) {
+        // Close in on the robot's room, with some of the neighbouring floor for context; no more than 4x the whole-floor view.
+        const r = this.zoomRoom;
+        const a = this.calib.toImage(r.x0, r.y0), b = this.calib.toImage(r.x1, r.y1);
+        const pad = Math.max(14, 0.18 * Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y)));
+        ({ x: bx, y: by, w: bw, h: bh } = fit([r], pad));
+        kMax = 4 * Math.min(cw / all.w, ch / all.h);
+      }
     }
-    const k = Math.min(cw / bw, ch / bh);
+    const k = Math.min(cw / bw, ch / bh, kMax);
     const ox = (cw - bw * k) / 2 - bx * k, oy = (ch - bh * k) / 2 - by * k;
     Object.assign(img.style, { width: `${img.naturalWidth * k}px`, height: `${img.naturalHeight * k}px`, left: `${ox}px`, top: `${oy}px` });
     this.mapScale = { k, ox, oy };
@@ -461,6 +486,16 @@ export class FlatwhiteVacuumCard extends HTMLElement {
       pin.setAttribute('aria-label', `${room.name}${on ? ', selected' : ''}`);
       pin.disabled = locked;
     }
+    // Zoom: the robot's room, when it's on this floor and the map knows where that room is.
+    const here = !this.offFloor() && current ? this.mapRooms.find((r) => r.name === current) : undefined;
+    const want = here && (this.zoomPref === 'in' || (this.zoomPref === 'auto' && this.wasRunning)) ? here : undefined;
+    if (want?.id !== this.zoomRoom?.id) { this.zoomRoom = want; this.nodes.mapBox.classList.toggle('zoomed', !!want); }
+    const zb = this.nodes.zoom as HTMLButtonElement;
+    zb.hidden = !here;
+    zb.replaceChildren(icon(this.zoomRoom ? 'mdi:magnify-minus-outline' : 'mdi:magnify-plus-outline'));
+    zb.setAttribute('aria-label', this.zoomRoom ? 'Show the whole floor' : `Zoom in on ${here?.name ?? 'the room'}`);
+    zb.title = zb.getAttribute('aria-label') || '';
+
     // Named buttons: every visible room on this floor, whether or not the map has pins for it.
     const cam = this.camFor(this.viewed());
     const hidden = new Set<number>();
@@ -597,6 +632,9 @@ export class FlatwhiteVacuumCard extends HTMLElement {
     const current = this.e('sensor', 'current_room')?.state ?? '';
     const running = state === 'cleaning' || state === 'returning';
     const paused = state === 'paused';
+    // A new clean starts zoomed to follow the robot; when it finishes, the map goes back to the whole floor.
+    const active = state === 'cleaning' || paused;
+    if (active !== this.wasRunning) { this.wasRunning = active; this.zoomPref = 'auto'; }
 
     n.name.textContent = this.config.name || 'Robot vacuum';
     const where = state === 'cleaning' && current && current !== 'unknown' ? ` · ${current}` : '';
@@ -630,7 +668,7 @@ export class FlatwhiteVacuumCard extends HTMLElement {
     const picked = rooms.filter((r) => this.selected.has(r.id)).map((r) => r.name);
     n.roomsHint.textContent = off
       ? `${rooms.map((r) => r.name).join(' · ') || this.floorLabel(view)}. Dusty is on ${this.floorLabel(this.currentMap())}.`
-      : picked.length ? picked.join(', ') : this.mapRooms.length ? 'Tap rooms on the map to clean just those' : '';
+      : picked.length ? picked.join(', ') : this.mapRooms.length ? 'Tap rooms to clean just those' : '';
     n.clear.hidden = !picked.length;
 
     const mode = this.e('select', 'cleaning_mode')?.state ?? '';
