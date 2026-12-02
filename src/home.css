@@ -460,6 +460,7 @@ main > :has(+ .dock) { margin-bottom: 30px; }
 
 /* ---------- School ---------- */
 .bento > flatwhite-school-card { order: 3; grid-column: 1 / -1; }
+.bento > flatwhite-screen-time-card { order: 5; }
 
 /* ---------- Wall screens ---------- */
 .home.wall .rail { display: none; }
