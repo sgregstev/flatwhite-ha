@@ -199,3 +199,18 @@ h3 { margin: 0; font-size: 14px; font-weight: 650; }
 .routine-detail { font-size: 11.5px; color: var(--muted); line-height: 1.25; }
 .water.off { padding-top: 8px; padding-bottom: 8px; }
 .water-top[hidden], .water input[hidden] { display: none; }
+
+/* Room buttons under the map: the reliable way to pick rooms on a phone. */
+.room-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.room-list[hidden] { display: none; }
+.room-list .room {
+  -webkit-appearance: none; appearance: none; cursor: pointer; font: inherit;
+  min-height: 40px; padding: 9px 15px; font-size: 13.5px; font-weight: 650;
+}
+.room-list .room:disabled { cursor: default; opacity: .5; }
+.rooms-actions { display: flex; align-items: center; gap: 8px; flex: none; }
+.passes {
+  -webkit-appearance: none; appearance: none; border: 0; cursor: pointer; font: inherit;
+  padding: 5px 11px; border-radius: 999px; font-size: 12.5px; font-weight: 650; color: var(--fg); background: var(--well);
+}
+.passes[hidden] { display: none; }

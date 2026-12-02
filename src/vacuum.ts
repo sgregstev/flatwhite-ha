@@ -115,6 +115,9 @@ export class FlatwhiteVacuumCard extends HTMLElement {
   private data?: Hass;
   private nodes: Record<string, HTMLElement> = {};
   private roomChips = new Map<number, HTMLButtonElement>();
+  /** The same rooms as big named buttons under the map: easier to hit on a phone than the pins. */
+  private roomButtons = new Map<number, HTMLButtonElement>();
+  private passes = 1;
   private modeButtons = new Map<string, HTMLButtonElement>();
   private selected = new Set<number>();
   private busy = false;
@@ -232,7 +235,16 @@ export class FlatwhiteVacuumCard extends HTMLElement {
     this.nodes.clear = el('button', 'clear', 'Clear');
     (this.nodes.clear as HTMLButtonElement).type = 'button';
     this.nodes.clear.addEventListener('click', () => { this.selected.clear(); this.update(); });
-    roomsHead.append(this.nodes.roomsHint, this.nodes.clear);
+    // Passes for a room clean: tap to cycle 1, 2, 3.
+    this.nodes.passes = el('button', 'passes');
+    (this.nodes.passes as HTMLButtonElement).type = 'button';
+    this.nodes.passes.addEventListener('click', () => { this.passes = this.passes >= 3 ? 1 : this.passes + 1; this.update(); });
+    const headRight = el('div', 'rooms-actions');
+    headRight.append(this.nodes.passes, this.nodes.clear);
+    roomsHead.append(this.nodes.roomsHint, headRight);
+    this.nodes.roomList = el('div', 'room-list');
+    this.nodes.roomList.setAttribute('role', 'group');
+    this.nodes.roomList.setAttribute('aria-label', 'Rooms to clean');
 
     const modes = el('div', 'modes');
     modes.setAttribute('role', 'radiogroup');
@@ -296,7 +308,7 @@ export class FlatwhiteVacuumCard extends HTMLElement {
     this.nodes.error.setAttribute('role', 'alert');
     this.nodes.error.hidden = true;
 
-    card.append(head, this.nodes.care, this.nodes.floors, this.nodes.routines, map, roomsHead, modes, settings, water, actions, this.nodes.error);
+    card.append(head, this.nodes.care, this.nodes.floors, this.nodes.routines, map, roomsHead, this.nodes.roomList, modes, settings, water, actions, this.nodes.error);
     this.root.replaceChildren(style, card);
     this.applyAppearance();
   }
@@ -336,7 +348,7 @@ export class FlatwhiteVacuumCard extends HTMLElement {
     if (state === 'cleaning') return this.call('vacuum', 'pause', { entity_id: this.config.entity });
     if (state === 'paused') return this.call('vacuum', 'start', { entity_id: this.config.entity });
     if (this.selected.size) {
-      return this.call('dreame_vacuum', 'vacuum_clean_segment', { entity_id: this.config.entity, segments: [...this.selected] });
+      return this.call('dreame_vacuum', 'vacuum_clean_segment', { entity_id: this.config.entity, segments: [...this.selected], repeats: this.passes });
     }
     return this.call('vacuum', 'start', { entity_id: this.config.entity });
   }
@@ -449,6 +461,34 @@ export class FlatwhiteVacuumCard extends HTMLElement {
       pin.setAttribute('aria-label', `${room.name}${on ? ', selected' : ''}`);
       pin.disabled = locked;
     }
+    // Named buttons: every visible room on this floor, whether or not the map has pins for it.
+    const cam = this.camFor(this.viewed());
+    const hidden = new Set<number>();
+    const camRooms = cam?.attributes.rooms;
+    if (camRooms && typeof camRooms === 'object') for (const r of Object.values(camRooms) as any[]) if (r?.visibility === 'Hidden') hidden.add(Number(r.room_id));
+    const named = rooms.filter((r) => !hidden.has(r.id));
+    const keep = new Set(named.map((r) => r.id));
+    for (const [id, b] of this.roomButtons) if (!keep.has(id)) { b.remove(); this.roomButtons.delete(id); }
+    for (const room of named) {
+      let b = this.roomButtons.get(room.id);
+      if (!b) {
+        b = el('button', 'room') as HTMLButtonElement;
+        b.type = 'button';
+        b.textContent = room.name;
+        b.addEventListener('click', () => this.toggleRoom(room.id));
+        this.nodes.roomList.append(b);
+        this.roomButtons.set(room.id, b);
+      }
+      const on = this.selected.has(room.id);
+      b.classList.toggle('selected', on);
+      b.classList.toggle('here', !!current && current === room.name);
+      b.setAttribute('aria-pressed', String(on));
+      b.disabled = locked;
+    }
+    this.nodes.roomList.hidden = !named.length;
+    (this.nodes.passes as HTMLButtonElement).hidden = !this.selected.size;
+    this.nodes.passes.textContent = this.passes === 1 ? '1 pass' : `${this.passes} passes`;
+    this.nodes.passes.setAttribute('aria-label', `${this.passes} ${this.passes === 1 ? 'pass' : 'passes'}, tap to change`);
     this.nodes.card.classList.toggle('locked', locked);
     this.layoutMap();
   }
