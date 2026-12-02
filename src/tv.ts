@@ -20,6 +20,8 @@ export interface TvConfig {
   screen?: { left: number; top: number; width: number; height: number };
   /** Photo file for this TV (default tv.webp), so each TV can show its own set. */
   photo?: string;
+  /** Plex players that play on this TV (its Plex app, an Apple TV on it). When one is playing, the screen shows the poster and time left. */
+  plex?: string[];
 }
 
 const FAVOURITES: [string, string][] = [['Netflix', 'Netflix'], ['YouTube AdFree', 'YouTube'], ['YouTube', 'YouTube'], ['Prime Video', 'Prime'], ['Disney+', 'Disney+'], ['Apple TV', 'Apple TV'], ['NOW', 'NOW'], ['Live TV', 'Live TV']];
@@ -51,7 +53,13 @@ export class FlatwhiteTvCard extends HTMLElement {
   }
   set hass(value: Hass) { this.data = value; this.update(); }
   get hass() { return this.data as Hass; }
-  connectedCallback() { this.build(); this.update(); }
+  private tick?: ReturnType<typeof setInterval>;
+  connectedCallback() {
+    this.build(); this.update();
+    // Keeps "time left" moving between Home Assistant updates.
+    if (!this.tick) this.tick = setInterval(() => { if (this.config.plex?.length) this.update(); }, 30000);
+  }
+  disconnectedCallback() { if (this.tick) clearInterval(this.tick); this.tick = undefined; }
   getCardSize() { return 6; }
   getGridOptions() { return { columns: 12, rows: 5, min_columns: 6, min_rows: 4 }; }
 
@@ -116,7 +124,21 @@ export class FlatwhiteTvCard extends HTMLElement {
     now.hidden = true;
     now.addEventListener('error', () => { now.hidden = true; });
     this.nodes.nowArt = now;
-    screen.append(art, now);
+    // Now showing: a blurred backdrop, the poster, and the time left.
+    const show = el('div', 'now-show');
+    show.hidden = true;
+    const backdrop = el('div', 'now-backdrop');
+    const poster = el('img', 'now-poster') as HTMLImageElement;
+    poster.alt = '';
+    const info = el('div', 'now-info');
+    this.nodes.nowTitle = el('span', 'now-title');
+    this.nodes.nowLeft = el('span', 'now-left');
+    info.append(this.nodes.nowTitle, this.nodes.nowLeft);
+    show.append(backdrop, poster, info);
+    this.nodes.nowShow = show;
+    this.nodes.nowBackdrop = backdrop;
+    this.nodes.nowPoster = poster;
+    screen.append(art, now, show);
     frame.append(photo, screen);
     set.append(frame);
     this.nodes.caption = el('a', 'caption');
@@ -220,9 +242,34 @@ export class FlatwhiteTvCard extends HTMLElement {
     const what = a.media_title || a.app_name || a.source;
     n.status.textContent = on ? ['On', what].filter(Boolean).join(' · ') : state === 'unavailable' ? 'Unavailable' : 'Off';
     n.card.classList.toggle('on', on);
+    // Plex on this TV: poster and time left take over the screen.
+    const px = (this.config.plex || []).map((id) => this.data!.states[id]).find((s) => s && (s.state === 'playing' || s.state === 'paused'));
+    {
+      const show = n.nowShow;
+      const pa = px?.attributes ?? {};
+      const pic: string = px ? (pa.entity_picture || '') : '';
+      show.hidden = !px;
+      if (px) {
+        const poster = n.nowPoster as HTMLImageElement;
+        if (pic && poster.getAttribute('src') !== pic) { poster.src = pic; n.nowBackdrop.style.backgroundImage = `url("${pic}")`; }
+        poster.hidden = !pic;
+        const title = pa.media_series_title ? `${pa.media_series_title}${pa.media_title ? ` · ${pa.media_title}` : ''}` : (pa.media_title || 'Plex');
+        n.nowTitle.textContent = title;
+        const dur = Number(pa.media_duration), pos = Number(pa.media_position);
+        let left = '';
+        if (Number.isFinite(dur) && Number.isFinite(pos) && dur > 0) {
+          const since = px.state === 'playing' && pa.media_position_updated_at ? (Date.now() - new Date(pa.media_position_updated_at).getTime()) / 1000 : 0;
+          const rem = Math.max(0, dur - pos - since);
+          const m = Math.round(rem / 60);
+          left = m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min left` : `${m} min left`;
+        }
+        n.nowLeft.textContent = px.state === 'paused' ? ['Paused', left].filter(Boolean).join(' · ') : left;
+        n.status.textContent = `Playing · ${title}`;
+      }
+    }
     {
       const img = n.nowArt as HTMLImageElement;
-      const pic: string = !this.site && on ? (a.entity_picture || '') : '';
+      const pic: string = !this.site && on && !px ? (a.entity_picture || '') : '';
       if (pic && img.getAttribute('src') !== pic) img.src = pic;
       img.hidden = !pic;
     }

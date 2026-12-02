@@ -92,3 +92,12 @@ h2 { margin: 0; font-size: 22px; font-weight: 650; letter-spacing: -.02em; }
 .now-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .92; }
 .now-art[hidden] { display: none; }
 .frame:not(.drawn) .screen { background: transparent; }
+/* Now showing from Plex: blurred backdrop, poster, title and time left. */
+.now-show { position: absolute; inset: 0; overflow: hidden; background: #050506; }
+.now-show[hidden] { display: none; }
+.now-backdrop { position: absolute; inset: -12%; background-size: cover; background-position: center; filter: blur(18px) brightness(.55) saturate(1.2); }
+.now-poster { position: absolute; left: 6%; top: 8%; height: 84%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 4px; box-shadow: 0 6px 18px rgba(0,0,0,.5); }
+.now-poster[hidden] { display: none; }
+.now-info { position: absolute; left: calc(6% + 84% * 2 / 3 * 0.56 + 6%); right: 6%; bottom: 12%; display: grid; gap: 3px; color: #fff; text-shadow: 0 1px 6px rgba(0,0,0,.6); }
+.now-title { font-size: clamp(11px, 3.4cqi, 18px); font-weight: 700; line-height: 1.15; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.now-left { font-size: clamp(10px, 2.6cqi, 14px); font-weight: 600; opacity: .85; }

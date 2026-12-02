@@ -481,3 +481,38 @@ main > :has(+ .dock) { margin-bottom: 30px; }
   .attention-label { display: none; }
   .attention-chip { flex: none; }
 }
+
+/* ---------- Who's home ---------- */
+.people { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.people[hidden] { display: none; }
+.person {
+  -webkit-appearance: none; appearance: none; border: 0; font: inherit; cursor: pointer; color: var(--fg);
+  display: inline-flex; align-items: center; gap: 7px; padding: 3px 12px 3px 3px; border-radius: 999px;
+  background: var(--well); font-size: 12.5px; font-weight: 600;
+}
+.avatar { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--raised) center / cover no-repeat; font-size: 11px; font-weight: 700; color: var(--muted); opacity: .6; filter: grayscale(1); }
+.person.home .avatar { opacity: 1; filter: none; box-shadow: 0 0 0 2px #30d158; }
+.person-where { color: var(--muted); font-weight: 500; }
+
+/* ---------- Comfort ---------- */
+.bento > .comfort-card { order: 7; grid-column: 1 / -1; }
+.comfort-card {
+  isolation: isolate; border-radius: 30px; padding: 16px 20px; display: grid; gap: 12px;
+  background: var(--glass); -webkit-backdrop-filter: blur(26px) saturate(190%) brightness(1.04); backdrop-filter: blur(26px) saturate(190%) brightness(1.04);
+  box-shadow: inset 0 0 0 1px var(--rim-low), inset 0 1px 0 var(--rim-soft), 0 3px 8px -2px var(--contact), 0 30px 70px -20px var(--drop);
+}
+.comfort-head { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+.comfort-head h2 { margin: 0; font-size: 17px; color: var(--fg); }
+.comfort-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px; }
+.comfort-tile {
+  -webkit-appearance: none; appearance: none; border: 0; font: inherit; color: var(--fg); cursor: pointer; text-align: left;
+  display: grid; gap: 2px; padding: 10px 12px; border-radius: 18px; background: var(--well);
+}
+.comfort-name { font-size: 12px; font-weight: 650; color: var(--muted); }
+.comfort-temp { font-size: 22px; font-weight: 650; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.comfort-hum { font-size: 11.5px; color: var(--muted); min-height: 1em; }
+.comfort-tile.warmest { box-shadow: inset 0 0 0 1.5px #ff9f0a; }
+.comfort-tile.warmest .comfort-temp { color: #d97706; }
+.comfort-tile.coolest { box-shadow: inset 0 0 0 1.5px #0a84ff; }
+.comfort-tile.coolest .comfort-temp { color: #2563eb; }
+.comfort-tile.outdoor { background: transparent; box-shadow: inset 0 0 0 1px var(--rim-low); }
