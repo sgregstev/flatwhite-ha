@@ -237,6 +237,8 @@ h2 { font-size: 20px; letter-spacing: -.022em; font-weight: 650; margin: 0; }
 main { align-self: stretch; }
 main > .dock { margin-top: auto; }
 main > :has(+ .dock) { margin-bottom: 30px; }
+/* The hidden error line sits between the cards and the dock, so the cards keep their own gap. */
+main > .bento { margin-bottom: 30px; }
 /* The dock floats over scrolling content: denser frost so cards passing underneath don't show as dark patches behind the names. */
 .dock { background: var(--glass-strong); -webkit-backdrop-filter: blur(40px) saturate(160%); backdrop-filter: blur(40px) saturate(160%); }
 .dock::-webkit-scrollbar { display: none; }
@@ -423,7 +425,7 @@ main > :has(+ .dock) { margin-bottom: 30px; }
 .att-detail { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
 
 /* ---------- Room scenes and readings ---------- */
-.rail, .dock, .media-card, .rooms-card, .light-tile, .glance, .empty-room, .weather-compact, .scenes-card { position: relative; }
+.scenes-card { position: relative; }
 .scenes-card {
   isolation: isolate; border-radius: 30px; padding: 20px; display: grid; gap: 14px; align-content: start;
   background: var(--glass); -webkit-backdrop-filter: blur(26px) saturate(190%) brightness(1.04); backdrop-filter: blur(26px) saturate(190%) brightness(1.04);

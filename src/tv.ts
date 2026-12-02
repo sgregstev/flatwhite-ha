@@ -22,6 +22,8 @@ export interface TvConfig {
   photo?: string;
   /** Plex players that play on this TV (its Plex app, an Apple TV on it). When one is playing, the screen shows the poster and time left. */
   plex?: string[];
+  /** Two or more TVs to show in one card, with a switch between them. It starts on whichever is on, and follows the one that's on until someone picks. */
+  choices?: TvConfig[];
 }
 
 const FAVOURITES: [string, string][] = [['Netflix', 'Netflix'], ['YouTube AdFree', 'YouTube'], ['YouTube', 'YouTube'], ['Prime Video', 'Prime'], ['Disney+', 'Disney+'], ['Apple TV', 'Apple TV'], ['NOW', 'NOW'], ['Live TV', 'Live TV']];
@@ -41,13 +43,44 @@ export class FlatwhiteTvCard extends HTMLElement {
   private busy = false;
   private dailyDay = '';
   private setVolume = throttle((v) => void this.call('volume_set', { volume_level: v / 100 }));
+  private choices: TvConfig[] = [];
+  private pick = 0;
+  private pinned = false;
 
   static get observedAttributes() { return ['appearance']; }
   attributeChangedCallback() { this.applyAppearance(); }
 
   setConfig(config: TvConfig) {
+    const choices = (config.choices || []).filter((c) => c.entity?.startsWith('media_player.'));
+    if (choices.length > 1) {
+      this.choices = choices;
+      this.pinned = false;
+      this.pick = Math.max(0, this.bestPick());
+      this.show(this.pick);
+      return;
+    }
     if (!config.entity?.startsWith('media_player.')) throw new Error('Select the TV media player.');
+    this.choices = [];
     this.config = { ...config };
+    this.build();
+    this.update();
+  }
+
+  private isOn(id: string) {
+    const st = this.data?.states[id]?.state;
+    return !!st && !['off', 'unavailable', 'standby', 'unknown'].includes(st);
+  }
+  /** The TV worth showing: one playing something, else one that's on, else -1. */
+  private bestPick() {
+    const playing = this.choices.findIndex((c) => (c.plex || []).some((id) => ['playing', 'paused'].includes(this.data?.states[id]?.state ?? '')));
+    return playing >= 0 ? playing : this.choices.findIndex((c) => this.isOn(c.entity));
+  }
+  /** Rebuilds the card for one of the choices. */
+  private show(i: number) {
+    this.pick = i;
+    this.config = { ...this.choices[i], daily: this.choices[i].daily };
+    this.nodes = {};
+    this.dailyDay = '';
     this.build();
     this.update();
   }
@@ -91,6 +124,22 @@ export class FlatwhiteTvCard extends HTMLElement {
     this.nodes.power.append(icon('mdi:power'));
     this.nodes.power.addEventListener('click', () => void this.togglePower());
     head.append(titles, this.nodes.power);
+    let tabs: HTMLElement | undefined;
+    if (this.choices.length > 1) {
+      tabs = el('div', 'tv-tabs');
+      tabs.setAttribute('role', 'group');
+      tabs.setAttribute('aria-label', 'Which TV');
+      this.choices.forEach((c, i) => {
+        const b = el('button', `tv-tab${i === this.pick ? ' selected' : ''}`);
+        b.type = 'button';
+        b.setAttribute('aria-pressed', String(i === this.pick));
+        b.append(el('span', 'on-dot'), el('span', '', (c.name || 'TV').replace(/\s+TV$/i, '')));
+        b.addEventListener('click', () => { this.pinned = true; if (i !== this.pick) this.show(i); });
+        tabs!.append(b);
+      });
+      this.nodes.tabs = tabs;
+      card.classList.add('has-tabs');
+    }
 
     // The set: photo of the TV, with the daily illustration placed exactly over its screen.
     const set = el('div', 'set');
@@ -180,7 +229,7 @@ export class FlatwhiteTvCard extends HTMLElement {
     this.nodes.error.setAttribute('role', 'alert');
     this.nodes.error.hidden = true;
 
-    card.append(head, set, controls, this.nodes.apps, source, this.nodes.error);
+    card.append(head, ...(tabs ? [tabs] : []), set, controls, this.nodes.apps, source, this.nodes.error);
     this.root.replaceChildren(style, card);
     this.applyAppearance();
     void this.loadDaily();
@@ -231,6 +280,14 @@ export class FlatwhiteTvCard extends HTMLElement {
 
   private update() {
     if (!this.nodes.card || !this.data) return;
+    if (this.choices.length > 1) {
+      // Follow the TV that's on, unless someone has picked one.
+      if (!this.pinned && !this.isOn(this.config.entity)) {
+        const best = this.bestPick();
+        if (best >= 0 && best !== this.pick) { this.show(best); return; }
+      }
+      this.nodes.tabs?.querySelectorAll('.tv-tab').forEach((b, i) => b.classList.toggle('on', this.isOn(this.choices[i].entity)));
+    }
     void this.loadDaily();
     const n = this.nodes;
     const tv = this.tv;
