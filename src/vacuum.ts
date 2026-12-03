@@ -125,6 +125,8 @@ export class FlatwhiteVacuumCard extends HTMLElement {
   private modeButtons = new Map<string, HTMLButtonElement>();
   private selected = new Set<number>();
   private busy = false;
+  /** When a start command was accepted, to say so if Dusty never actually sets off. */
+  private startWatch = 0;
   private mapSrc = '';
   /** The floor being looked at; '' follows the floor the robot is on. */
   private viewMap = '';
@@ -334,6 +336,11 @@ export class FlatwhiteVacuumCard extends HTMLElement {
     try {
       await this.data.callService(domain, service, data);
       if (domain === 'dreame_vacuum') this.selected.clear();
+      // Dreame's cloud can accept a command and then fail to reach the robot without raising an error.
+      if (service === 'vacuum_clean_segment' || (domain === 'vacuum' && service === 'start') || domain === 'script') {
+        this.startWatch = Date.now();
+        setTimeout(() => this.update(), 46000);
+      }
     } catch (err) {
       const message = `The vacuum didn't respond: ${(err as Error)?.message || 'try again'}`;
       this.setError(message);
@@ -627,6 +634,13 @@ export class FlatwhiteVacuumCard extends HTMLElement {
     const n = this.nodes;
     const vac = this.e('vacuum');
     const state = vac?.state ?? 'unavailable';
+    if (this.startWatch) {
+      if (['cleaning', 'returning', 'paused'].includes(state)) this.startWatch = 0;
+      else if (Date.now() - this.startWatch > 45000) {
+        this.startWatch = 0;
+        this.setError("Dusty didn't start. The command didn't reach it, which usually means it dropped off Wi-Fi for a moment. Try again.");
+      }
+    }
     const battery = Number.parseFloat(this.e('sensor', 'battery_level')?.state ?? vac?.attributes.battery_level ?? '');
     const charging = this.e('binary_sensor', 'charging_state')?.state === 'on';
     const current = this.e('sensor', 'current_room')?.state ?? '';
