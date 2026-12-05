@@ -519,3 +519,7 @@ main > .bento { margin-bottom: 30px; }
 .comfort-tile.coolest { box-shadow: inset 0 0 0 1.5px #0a84ff; }
 .comfort-tile.coolest .comfort-temp { color: #2563eb; }
 .comfort-tile.outdoor { background: transparent; box-shadow: inset 0 0 0 1px var(--rim-low); }
+
+.scene.armed { box-shadow: inset 0 0 0 2px var(--active); }
+.scene.armed .scene-detail { color: var(--fg); font-weight: 650; }
+.bento:not(.room-page) > .scenes-card { grid-column: 1 / -1; }
