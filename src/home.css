@@ -580,3 +580,62 @@ main > .bento { margin-bottom: 30px; }
 
 .gl-detail { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gl-label { white-space: nowrap; }
+
+/* Wall screens, third pass: weather, tomorrow and the sea share one strip across the top; an energy flow card sits beside the quick actions. */
+.home.wall .bento:not(.room-page) > .wall-glance {
+  display: flex; flex-wrap: wrap; gap: 0; padding: 6px; border-radius: 26px; background: var(--panel); border: 1px solid var(--border);
+}
+.wall-glance .gl-tile { flex: 1 1 230px; flex-direction: row; align-items: center; gap: 14px; padding: 10px 16px; background: none; border: 0; border-radius: 20px; min-width: 0; }
+.wall-glance .gl-tile[hidden] { display: none; }
+.wall-glance .gl-tile + .gl-tile { box-shadow: -1px 0 0 var(--border); border-radius: 0; }
+.wall-glance .gl-top { flex: none; }
+.wall-glance .gl-detail { flex: 1; min-width: 0; white-space: normal; overflow: visible; font-size: 14px; line-height: 1.3; }
+
+.wall-flow { display: none; }
+.home.wall .bento:not(.room-page) > .wall-flow {
+  display: flex; flex-direction: column; gap: 6px; order: 0; grid-column: span 6; isolation: isolate; border-radius: 30px; padding: 20px;
+  background: var(--glass); -webkit-backdrop-filter: blur(26px) saturate(190%) brightness(1.04); backdrop-filter: blur(26px) saturate(190%) brightness(1.04);
+  box-shadow: inset 0 0 0 1px var(--rim-low), inset 0 1px 0 var(--rim-soft), 0 3px 8px -2px var(--contact), 0 30px 70px -20px var(--drop);
+}
+.home.wall .bento:not(.room-page):has(> .wall-flow) > .scenes-card { grid-column: span 6; }
+.home.wall .bento:not(.room-page):has(> .wall-flow) > .scenes-card .scenes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@container (max-width: 760px) {
+  .home.wall .bento:not(.room-page) > .wall-flow, .home.wall .bento:not(.room-page):has(> .wall-flow) > .scenes-card { grid-column: 1 / -1; }
+}
+.flow-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.flow-head h2 { margin: 0; }
+.flow-rate { font-size: 13px; font-weight: 600; color: var(--muted); padding: 5px 12px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--rim-low); white-space: nowrap; }
+.flow-rate:empty { display: none; }
+.flow-rate[data-band="free"], .flow-rate[data-band="cheap"] { color: #1f8a3b; }
+.flow-rate[data-band="peak"] { color: #d93a30; }
+.flow-stage { position: relative; width: 100%; max-width: 520px; aspect-ratio: 440 / 260; margin: 0 auto; }
+.flow-lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.flow-line { fill: none; stroke: var(--muted); stroke-opacity: .28; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.flow-line.on { stroke-opacity: .7; stroke-width: 2.5; }
+.flow-line.on[data-src="solar"], .flow-dot[data-src="solar"] { stroke: #ff9f0a; fill: #ff9f0a; }
+.flow-line.on[data-src="grid"], .flow-dot[data-src="grid"] { stroke: #5e8bff; fill: #5e8bff; }
+.flow-line.on[data-src="battery"], .flow-dot[data-src="battery"] { stroke: #30d158; fill: #30d158; }
+.flow-line { fill: none !important; }
+.flow-dot { stroke: none !important; }
+.flow-node {
+  -webkit-appearance: none; appearance: none; border: 0; background: none; padding: 0; font: inherit; color: var(--fg); cursor: pointer;
+  position: absolute; transform: translate(-50%, -50%); width: 84px; height: 84px; display: block;
+}
+.flow-solar { left: 50%; top: 18.46%; } .flow-grid { left: 14.55%; top: 50%; } .flow-house { left: 85.45%; top: 50%; } .flow-battery { left: 50%; top: 81.54%; }
+.flow-ring {
+  width: 84px; height: 84px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  background: var(--glass-strong, #fff); box-shadow: inset 0 0 0 3px var(--ring, var(--muted));
+}
+.flow-icon { display: grid; place-items: center; color: var(--ring, var(--muted)); }
+.flow-icon ha-icon { --mdc-icon-size: 22px; }
+.flow-value { font-size: 16px; font-weight: 700; letter-spacing: -.02em; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.flow-cap { position: absolute; font-size: 12.5px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.flow-solar .flow-cap, .flow-battery .flow-cap { left: 100%; top: 50%; transform: translateY(-50%); margin-left: 8px; background: var(--glass-strong, #fff); padding: 2px 8px; border-radius: 999px; }
+.flow-grid .flow-cap, .flow-house .flow-cap { top: 100%; left: 50%; transform: translateX(-50%); margin-top: 4px; }
+.flow-solar { --ring: #ff9f0a; } .flow-solar.idle { --ring: var(--muted); }
+.flow-battery { --ring: #30d158; } .flow-battery[data-level="low"] { --ring: #ff9f0a; }
+.flow-house { --ring: var(--fg); }
+.flow-grid { --ring: #8e8e93; } .flow-grid[data-flow="in"] { --ring: #5e8bff; } .flow-grid[data-flow="out"] { --ring: #30d158; }
+.flow-summary { margin: 0; text-align: center; font-size: 14px; font-weight: 600; color: var(--muted); }
+.flow-summary[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .flow-dot { display: none; } }
