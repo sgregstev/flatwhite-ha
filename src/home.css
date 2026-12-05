@@ -580,3 +580,8 @@ main > .bento { margin-bottom: 30px; }
 
 .gl-detail { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gl-label { white-space: nowrap; }
+
+.gl-tile { position: relative; }
+.gl-photo { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); height: 72%; max-width: 34%; object-fit: contain; filter: drop-shadow(0 8px 12px var(--drop)); pointer-events: none; }
+.gl-photo[hidden] { display: none; }
+.glance-battery:has(.gl-photo:not([hidden])) .gl-icon { display: none; }
