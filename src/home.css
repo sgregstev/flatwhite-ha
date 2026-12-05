@@ -638,4 +638,6 @@ main > .bento { margin-bottom: 30px; }
 .flow-grid { --ring: #8e8e93; } .flow-grid[data-flow="in"] { --ring: #5e8bff; } .flow-grid[data-flow="out"] { --ring: #30d158; }
 .flow-summary { margin: 0; text-align: center; font-size: 14px; font-weight: 600; color: var(--muted); }
 .flow-summary[hidden] { display: none; }
-@media (prefers-reduced-motion: reduce) { .flow-dot { display: none; } }
+/* Rings and caption pills are solid so the lines and dots pass behind them. */
+.flow-ring, .flow-solar .flow-cap, .flow-battery .flow-cap { background: #f8f5f0; }
+.home.dark .flow-ring, .home.dark .flow-solar .flow-cap, .home.dark .flow-battery .flow-cap { background: #2f2621; }
