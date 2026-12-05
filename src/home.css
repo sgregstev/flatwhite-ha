@@ -568,7 +568,7 @@ main > .bento { margin-bottom: 30px; }
 .glance-sea .gl-icon[data-sea="0"] { background: #30d158; }
 .glance-sea .gl-icon[data-sea="2"] { background: #ff9f0a; }
 .glance-sea .gl-icon[data-sea="3"] { background: #ff453a; }
-@container (min-width: 900px) { .home.wall .bento:not(.room-page) > .wall-glance { grid-template-columns: 1.35fr 1.25fr 1fr 1fr 1fr; } }
+@container (min-width: 900px) { .home.wall .bento:not(.room-page) > .wall-glance { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 /* Wall screens: one header row (date left, clock right), no who's-home or needs-attention up top. */
 .home.wall .people, .home.wall .attention { display: none; }
 .home.wall .page-header { margin: 0 4px 10px; }
@@ -577,3 +577,6 @@ main > .bento { margin-bottom: 30px; }
 /* Quick actions on a wall screen: coloured icons, tighter tiles. */
 .home.wall .scenes { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
 .home.wall .scene-icon { background: var(--active); color: var(--active-fg); }
+
+.gl-detail { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gl-label { white-space: nowrap; }
