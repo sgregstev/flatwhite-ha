@@ -527,23 +527,23 @@ main > .bento { margin-bottom: 30px; }
 /* Wall screens: an at-a-glance overview. Weather, solar, battery, grid; then quick actions and lights. */
 .wall-glance { display: none; }
 .home.wall .bento:not(.room-page) > .wall-glance { display: grid; order: -1; grid-column: 1 / -1; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
-.glance-tile {
+.gl-tile {
   -webkit-appearance: none; appearance: none; border: 1px solid var(--border); font: inherit; color: var(--fg); text-align: left; cursor: pointer;
   display: flex; align-items: center; gap: 14px; min-height: 104px; padding: 16px 18px; border-radius: 24px; background: var(--panel);
 }
-.glance-icon { width: 52px; height: 52px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--well); }
-.glance-icon ha-icon { --mdc-icon-size: 28px; }
-.glance-text { display: grid; gap: 1px; min-width: 0; }
-.glance-label { font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
-.glance-value { font-size: 34px; font-weight: 700; letter-spacing: -.03em; line-height: 1.05; font-variant-numeric: tabular-nums; }
-.glance-detail { font-size: 13px; color: var(--muted); }
-.glance-icon[data-feel="hot"] { background: #ff9f0a; color: #fff; }
-.glance-icon[data-feel="cold"] { background: #0a84ff; color: #fff; }
-.glance-solar .glance-icon { background: #ffb340; color: #fff; }
-.glance-battery .glance-icon { background: #30d158; color: #fff; }
-.glance-battery .glance-icon[data-level="low"] { background: #ff9f0a; }
-.glance-icon[data-flow="in"] { background: #ff6961; color: #fff; }
-.glance-icon[data-flow="out"] { background: #30d158; color: #fff; }
+.gl-icon { width: 52px; height: 52px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--well); }
+.gl-icon ha-icon { --mdc-icon-size: 28px; }
+.gl-text { display: grid; gap: 1px; min-width: 0; }
+.gl-label { font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.gl-value { font-size: 34px; font-weight: 700; letter-spacing: -.03em; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.gl-detail { font-size: 13px; color: var(--muted); }
+.gl-icon[data-feel="hot"] { background: #ff9f0a; color: #fff; }
+.gl-icon[data-feel="cold"] { background: #0a84ff; color: #fff; }
+.glance-solar .gl-icon { background: #ffb340; color: #fff; }
+.glance-battery .gl-icon { background: #30d158; color: #fff; }
+.glance-battery .gl-icon[data-level="low"] { background: #ff9f0a; }
+.gl-icon[data-flow="in"] { background: #ff6961; color: #fff; }
+.gl-icon[data-flow="out"] { background: #30d158; color: #fff; }
 /* The full cards stay below the glance row and quick actions; the big weather card goes last since the glance row covers it. */
 .home.wall .bento:not(.room-page) > flatwhite-weather-card { order: 11; }
 .home.wall .bento:not(.room-page) > .rooms-card { display: none; }
@@ -555,19 +555,19 @@ main > .bento { margin-bottom: 30px; }
 
 /* Glance tiles, second pass: icon and number on top, the detail line below at full width. */
 .home.wall .bento:not(.room-page) > .wall-glance { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
-.glance-tile { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 8px; min-height: 0; padding: 14px 16px; }
+.gl-tile { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 8px; min-height: 0; padding: 14px 16px; }
 .gl-top { display: flex; align-items: center; gap: 12px; }
 .gl-text { display: grid; gap: 0; min-width: 0; }
-.glance-icon { width: 46px; height: 46px; }
-.glance-value { font-size: 30px; white-space: nowrap; }
-.glance-detail { font-size: 13px; line-height: 1.35; color: var(--muted); margin: 0; }
-.glance-next { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; padding-top: 8px; border-top: 1px solid var(--border); }
-.glance-next[hidden] { display: none; }
-.glance-next ha-icon { --mdc-icon-size: 18px; flex: none; }
-.glance-sea .glance-icon { background: #32ade6; color: #fff; }
-.glance-sea .glance-icon[data-sea="0"] { background: #30d158; }
-.glance-sea .glance-icon[data-sea="2"] { background: #ff9f0a; }
-.glance-sea .glance-icon[data-sea="3"] { background: #ff453a; }
+.gl-icon { width: 46px; height: 46px; }
+.gl-value { font-size: 30px; white-space: nowrap; }
+.gl-detail { font-size: 13px; line-height: 1.35; color: var(--muted); margin: 0; }
+.gl-next { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; padding-top: 8px; border-top: 1px solid var(--border); }
+.gl-next[hidden] { display: none; }
+.gl-next ha-icon { --mdc-icon-size: 18px; flex: none; }
+.glance-sea .gl-icon { background: #32ade6; color: #fff; }
+.glance-sea .gl-icon[data-sea="0"] { background: #30d158; }
+.glance-sea .gl-icon[data-sea="2"] { background: #ff9f0a; }
+.glance-sea .gl-icon[data-sea="3"] { background: #ff453a; }
 @container (min-width: 900px) { .home.wall .bento:not(.room-page) > .wall-glance { grid-template-columns: 1.35fr 1.25fr 1fr 1fr 1fr; } }
 /* Wall screens: one header row (date left, clock right), no who's-home or needs-attention up top. */
 .home.wall .people, .home.wall .attention { display: none; }
