@@ -550,3 +550,10 @@ main > .bento { margin-bottom: 30px; }
 .home.wall .page-header { margin-bottom: 14px; align-items: center; }
 .home.wall .page-header .clock { font-size: 34px; }
 .home.wall .activities { display: none; }
+
+.glance-tile { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 14px; row-gap: 2px; align-content: center; }
+.glance-text { display: contents; }
+.glance-icon { grid-row: 1 / span 2; }
+.glance-label { align-self: end; }
+.glance-value { align-self: start; }
+.glance-detail { grid-column: 1 / -1; margin-top: 8px; line-height: 1.35; }
