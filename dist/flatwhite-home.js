@@ -1673,8 +1673,10 @@ main > .bento { margin-bottom: 30px; }
 .glance-battery .glance-icon[data-level="low"] { background: #ff9f0a; }
 .glance-icon[data-flow="in"] { background: #ff6961; color: #fff; }
 .glance-icon[data-flow="out"] { background: #30d158; color: #fff; }
-/* On a wall screen the overview is just the glance row, quick actions and lights; everything else lives on the room pages. */
-.home.wall .bento:not(.room-page) > :is(flatwhite-weather-card, flatwhite-tv-card, flatwhite-vacuum-card, flatwhite-energy-card, flatwhite-screen-time-card, flatwhite-network-card, flatwhite-school-card, .rooms-card, .comfort-card, .media-card, .glances) { display: none; }
+/* The full cards stay below the glance row and quick actions; the big weather card goes last since the glance row covers it. */
+.home.wall .bento:not(.room-page) > flatwhite-weather-card { order: 11; }
+.home.wall .bento:not(.room-page) > .rooms-card { display: none; }
+.home.wall .bento:not(.room-page) > flatwhite-vacuum-card { order: 1; }
 .home.wall .page-header h1, .home.wall .page-header .summary { display: none; }
 .home.wall .page-header { margin-bottom: 14px; align-items: center; }
 .home.wall .page-header .clock { font-size: 34px; }
