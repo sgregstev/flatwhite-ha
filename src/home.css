@@ -551,9 +551,27 @@ main > .bento { margin-bottom: 30px; }
 .home.wall .page-header .clock { font-size: 34px; }
 .home.wall .activities { display: none; }
 
-.glance-tile { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 14px; row-gap: 2px; align-content: center; }
-.glance-text { display: contents; }
-.glance-icon { grid-row: 1 / span 2; }
-.glance-label { align-self: end; }
-.glance-value { align-self: start; }
-.glance-detail { grid-column: 1 / -1; margin-top: 8px; line-height: 1.35; }
+/* Glance tiles, second pass: icon and number on top, the detail line below at full width. */
+.home.wall .bento:not(.room-page) > .wall-glance { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.glance-tile { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 8px; min-height: 0; padding: 14px 16px; }
+.gl-top { display: flex; align-items: center; gap: 12px; }
+.gl-text { display: grid; gap: 0; min-width: 0; }
+.glance-icon { width: 46px; height: 46px; }
+.glance-value { font-size: 30px; white-space: nowrap; }
+.glance-detail { font-size: 13px; line-height: 1.35; color: var(--muted); margin: 0; }
+.glance-next { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; padding-top: 8px; border-top: 1px solid var(--border); }
+.glance-next[hidden] { display: none; }
+.glance-next ha-icon { --mdc-icon-size: 18px; flex: none; }
+.glance-sea .glance-icon { background: #32ade6; color: #fff; }
+.glance-sea .glance-icon[data-sea="0"] { background: #30d158; }
+.glance-sea .glance-icon[data-sea="2"] { background: #ff9f0a; }
+.glance-sea .glance-icon[data-sea="3"] { background: #ff453a; }
+@container (min-width: 900px) { .home.wall .bento:not(.room-page) > .wall-glance { grid-template-columns: 1.35fr 1.25fr 1fr 1fr 1fr; } }
+/* Wall screens: one header row (date left, clock right), no who's-home or needs-attention up top. */
+.home.wall .people, .home.wall .attention { display: none; }
+.home.wall .page-header { margin: 0 4px 10px; }
+.home.wall .page-header .date { font-size: 20px; font-weight: 650; color: var(--fg); }
+.home.wall .page-header .clock { font-size: 26px; }
+/* Quick actions on a wall screen: coloured icons, tighter tiles. */
+.home.wall .scenes { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.home.wall .scene-icon { background: var(--active); color: var(--active-fg); }
